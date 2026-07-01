@@ -570,5 +570,4 @@ Built alongside a Database Management Systems course — concepts learned in the
 
 <div align="center">
   <p>Built with 💙 by <a href="https://github.com/HuzaifaJawed77">Huzaifa Jawed</a></p>
-  <p><i>Second project in my backend development journey.</i></p>
 </div>
