@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ShipFlow — System Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg:        #0d1117;
+    --bg2:       #161b22;
+    --bg3:       #1c2230;
+    --border:    #30363d;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --accent:    #58a6ff;
+    --green:     #3fb950;
+    --purple:    #bc8cff;
+    --orange:    #f78166;
+    --teal:      #39d353;
+    --yellow:    #e3b341;
+    --redis:     #dc382d;
+    --postgres:  #336791;
+    --node:      #339933;
+    --docker:    #2496ed;
+    --jwt:       #8b949e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 40px;
+    min-width: 1200px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .header h1 span { color: var(--accent); }
+  .header p {
+    color: var(--muted);
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .badge-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid;
+  }
+  .b-node     { color: var(--node);     border-color: var(--node);     background: #33993322; }
+  .b-postgres { color: #5b9bd5;         border-color: #336791;         background: #33679122; }
+  .b-redis    { color: var(--redis);    border-color: var(--redis);    background: #dc382d22; }
+  .b-docker   { color: var(--docker);   border-color: var(--docker);   background: #2496ed22; }
+  .b-jwt      { color: var(--yellow);   border-color: var(--yellow);   background: #e3b34122; }
+  .b-prisma   { color: var(--purple);   border-color: var(--purple);   background: #bc8cff22; }
+
+  /* ── Main grid ── */
+  .arch {
+    display: grid;
+    grid-template-columns: 200px 1fr 200px;
+    grid-template-rows: auto auto auto auto;
+    gap: 0;
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* ── Layer labels ── */
+  .layer-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 0;
+  }
+
+  /* ── Sections ── */
+  .section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 6px;
+  }
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* ── Boxes ── */
+  .box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+  }
+  .box:last-child { margin-bottom: 0; }
+  .box-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .box-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-green    { background: var(--green); }
+  .dot-blue     { background: var(--accent); }
+  .dot-purple   { background: var(--purple); }
+  .dot-orange   { background: var(--orange); }
+  .dot-yellow   { background: var(--yellow); }
+  .dot-redis    { background: var(--redis); }
+  .dot-postgres { background: #5b9bd5; }
+  .dot-teal     { background: var(--teal); }
+  .dot-docker   { background: var(--docker); }
+
+  /* ── Arrow connectors ── */
+  .connector-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0;
+  }
+  .arrow-down {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .arrow-line {
+    width: 1px;
+    height: 24px;
+    background: linear-gradient(to bottom, var(--border), var(--accent));
+  }
+  .arrow-label {
+    font-size: 9px;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg2);
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  /* ── Full-width rows ── */
+  .full-row {
+    grid-column: 1 / -1;
+  }
+  .center-row {
+    grid-column: 2 / 3;
+  }
+
+  /* ── Side panels ── */
+  .side-panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin: 6px;
+  }
+  .side-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .side-item {
+    font-size: 11px;
+    color: var(--text);
+    padding: 6px 8px;
+    border-radius: 5px;
+    background: var(--bg3);
+    border-left: 2px solid var(--border);
+    margin-bottom: 6px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .side-item:last-child { margin-bottom: 0; }
+  .side-item.green  { border-left-color: var(--green); }
+  .side-item.blue   { border-left-color: var(--accent); }
+  .side-item.purple { border-left-color: var(--purple); }
+  .side-item.orange { border-left-color: var(--orange); }
+  .side-item.yellow { border-left-color: var(--yellow); }
+  .side-item.redis  { border-left-color: var(--redis); }
+  .side-item.teal   { border-left-color: var(--teal); }
+  .side-item.docker { border-left-color: var(--docker); }
+
+  /* ── Tag chips ── */
+  .tag {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace;
+    display: inline-block;
+    margin-top: 3px;
+  }
+  .tag-green  { background: #3fb95022; color: var(--green);  border: 1px solid #3fb95044; }
+  .tag-blue   { background: #58a6ff22; color: var(--accent); border: 1px solid #58a6ff44; }
+  .tag-purple { background: #bc8cff22; color: var(--purple); border: 1px solid #bc8cff44; }
+  .tag-orange { background: #f7816622; color: var(--orange); border: 1px solid #f7816644; }
+  .tag-yellow { background: #e3b34122; color: var(--yellow); border: 1px solid #e3b34144; }
+  .tag-redis  { background: #dc382d22; color: var(--redis);  border: 1px solid #dc382d44; }
+  .tag-teal   { background: #39d35322; color: var(--teal);   border: 1px solid #39d35344; }
+  .tag-docker { background: #2496ed22; color: var(--docker); border: 1px solid #2496ed44; }
+
+  /* ── Layout wrappers ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .four-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* ── Flow arrows ── */
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    position: relative;
+  }
+  .flow-arrow::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+  }
+  .flow-arrow span {
+    font-size: 18px;
+    color: var(--accent);
+    position: relative;
+    z-index: 1;
+    background: var(--bg);
+    padding: 0 4px;
+  }
+
+  /* ── Checkout highlight ── */
+  .checkout-box {
+    background: #1a1f2e;
+    border: 1px solid #58a6ff55;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .checkout-box::before {
+    content: '⭐ CORE ENGINE';
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+  .checkout-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .checkout-step {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 11px;
+  }
+  .step-num {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    opacity: 0.5;
+    line-height: 1;
+  }
+  .step-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .step-desc {
+    color: var(--muted);
+    margin-top: 2px;
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── Order lifecycle ── */
+  .lifecycle {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    justify-content: center;
+    padding: 10px 0;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .life-node {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    text-align: center;
+    min-width: 90px;
+  }
+  .life-node.pending   { border-color: var(--yellow); color: var(--yellow); }
+  .life-node.confirmed { border-color: var(--accent); color: var(--accent); }
+  .life-node.process   { border-color: var(--purple); color: var(--purple); }
+  .life-node.shipped   { border-color: var(--teal);   color: var(--teal);   }
+  .life-node.delivered { border-color: var(--green);  color: var(--green);  }
+  .life-node.cancelled { border-color: var(--orange); color: var(--orange); }
+  .life-arrow {
+    color: var(--muted);
+    font-size: 14px;
+    padding: 0 4px;
+  }
+
+  hr.divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 8px 6px;
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 40px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .footer span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────── -->
+<div class="header">
+  <h1>🚢 <span>ShipFlow</span> — System Architecture</h1>
+  <p>Order Management & Inventory Control API &nbsp;·&nbsp; Production-inspired Backend</p>
+  <div class="badge-row">
+    <span class="badge b-node">Node.js</span>
+    <span class="badge b-node">Express</span>
+    <span class="badge b-postgres">PostgreSQL 16</span>
+    <span class="badge b-prisma">Prisma 7</span>
+    <span class="badge b-redis">Redis 7</span>
+    <span class="badge b-docker">Docker Compose</span>
+    <span class="badge b-jwt">JWT Auth</span>
+  </div>
+</div>
+
+<!-- ── LAYER 1: CLIENT ─────────────────────────────────── -->
+<div style="max-width:1100px; margin: 0 auto;">
+
+<div class="section">
+  <div class="section-title" style="color: var(--accent);">Layer 1 — Client / Consumer</div>
+  <div class="four-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Postman / API Client</div>
+      <div class="box-sub">HTTP Requests</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Frontend App</div>
+      <div class="box-sub">React / Mobile</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> API Key Consumer</div>
+      <div class="box-sub">Third-party apps</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Admin Dashboard</div>
+      <div class="box-sub">Management UI</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── LAYER 2: DOCKER ─────────────────────────────────── -->
+<div class="section" style="border-color: #2496ed44; background: #0d1a2a;">
+  <div class="section-title" style="color: var(--docker);">Layer 2 — Docker Compose Stack</div>
+  <div class="three-col">
+    <div class="box" style="border-color: #2496ed44;">
+      <div class="box-title"><span class="dot dot-docker"></span> shipflow_app</div>
+      <div class="box-sub">Node.js container</div>
+      <span class="tag tag-docker">port 5000</span>
+    </div>
+    <div class="box" style="border-color: #33679144;">
+      <div class="box-title"><span class="dot dot-postgres"></span> shipflow_postgres</div>
+      <div class="box-sub">PostgreSQL 16</div>
+      <span class="tag tag-blue">port 5432</span>
+    </div>
+    <div class="box" style="border-color: #dc382d44;">
+      <div class="box-title"><span class="dot dot-redis"></span> shipflow_redis</div>
+      <div class="box-sub">Redis 7</div>
+      <span class="tag tag-redis">port 6379</span>
+    </div>
+  </div>
+  <div style="margin-top: 10px; padding: 8px 12px; background: var(--bg3); border-radius: 6px; font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace;">
+    ✦ All containers share <span style="color:var(--docker)">shipflow_network</span> &nbsp;·&nbsp;
+    Named volumes: <span style="color:var(--docker)">postgres_data</span>, <span style="color:var(--docker)">redis_data</span> &nbsp;·&nbsp;
+    Health checks on postgres + redis before app starts
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── LAYER 3: MIDDLEWARE PIPELINE ───────────────────── -->
+<div class="section">
+  <div class="section-title" style="color: var(--yellow);">Layer 3 — Request Middleware Pipeline (Every Request Passes Through)</div>
+  <div class="four-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> Rate Limiter</div>
+      <div class="box-sub">Global 100/15min</div>
+      <span class="tag tag-orange">express-rate-limit</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> Helmet.js</div>
+      <div class="box-sub">Security headers</div>
+      <span class="tag tag-orange">CORS + CSP</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-yellow"></span> JWT Guard</div>
+      <div class="box-sub">protect middleware</div>
+      <span class="tag tag-yellow">Bearer token</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-yellow"></span> RBAC Guard</div>
+      <div class="box-sub">authorize middleware</div>
+      <span class="tag tag-yellow">role check</span>
+    </div>
+  </div>
+  <div style="margin-top: 8px;" class="four-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Validation</div>
+      <div class="box-sub">express-validator</div>
+      <span class="tag tag-blue">body sanitize</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Body Parser</div>
+      <div class="box-sub">JSON + URLencoded</div>
+      <span class="tag tag-blue">req.body</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> Morgan Logger</div>
+      <div class="box-sub">HTTP request logs</div>
+      <span class="tag tag-blue">dev mode</span>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> Error Handler</div>
+      <div class="box-sub">Global catch-all</div>
+      <span class="tag tag-orange">Prisma + JWT</span>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── LAYER 4: ROUTES + CONTROLLERS ──────────────────── -->
+<div class="section">
+  <div class="section-title" style="color: var(--green);">Layer 4 — Routes → Controllers (Business Logic)</div>
+  <div class="four-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> /auth</div>
+      <div class="box-sub">register · login · logout</div>
+      <div class="box-sub">refresh · forgot · reset</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-green"></span> /products</div>
+      <div class="box-sub">CRUD + search</div>
+      <div class="box-sub">Redis cache + invalidate</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-redis"></span> /cart</div>
+      <div class="box-sub">Redis hash storage</div>
+      <div class="box-sub">7-day TTL auto-expire</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-yellow"></span> /orders</div>
+      <div class="box-sub">checkout · status</div>
+      <div class="box-sub">cancel · history</div>
+    </div>
+  </div>
+  <div style="margin-top: 8px;" class="four-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-teal"></span> /payments</div>
+      <div class="box-sub">confirm · fail</div>
+      <div class="box-sub">stock rollback</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-purple"></span> /inventory</div>
+      <div class="box-sub">adjust · movements</div>
+      <div class="box-sub">ownership check</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-teal"></span> /notifications</div>
+      <div class="box-sub">read · unread</div>
+      <div class="box-sub">mark all read</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> /admin</div>
+      <div class="box-sub">analytics · users</div>
+      <div class="box-sub">audit logs · categories</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── CORE ENGINE: CHECKOUT ──────────────────────────── -->
+<div class="checkout-box">
+  <div class="section-title" style="color: var(--accent);">⚙️ Checkout Engine — Concurrency Control (Most Complex Part)</div>
+  <div class="checkout-steps">
+    <div class="checkout-step">
+      <div class="step-num">01</div>
+      <div class="step-title">Redis Distributed Lock</div>
+      <div class="step-desc">NX atomic SET per product<br/>15s TTL auto-release<br/>Prevents race conditions</div>
+      <span class="tag tag-redis" style="margin-top:6px">Redis SETNX</span>
+    </div>
+    <div class="checkout-step">
+      <div class="step-num">02</div>
+      <div class="step-title">PostgreSQL Row Lock</div>
+      <div class="step-desc">SELECT FOR UPDATE<br/>DB-level row isolation<br/>Learned in DBMS course</div>
+      <span class="tag tag-blue" style="margin-top:6px">FOR UPDATE</span>
+    </div>
+    <div class="checkout-step">
+      <div class="step-num">03</div>
+      <div class="step-title">ACID Transaction</div>
+      <div class="step-desc">Prisma $transaction<br/>All-or-nothing commit<br/>Auto rollback on fail</div>
+      <span class="tag tag-purple" style="margin-top:6px">$transaction</span>
+    </div>
+    <div class="checkout-step">
+      <div class="step-num">04</div>
+      <div class="step-title">Stock Validation</div>
+      <div class="step-desc">Check availability<br/>Throw → rollback all<br/>Decrement atomically</div>
+      <span class="tag tag-yellow" style="margin-top:6px">atomic decrement</span>
+    </div>
+    <div class="checkout-step">
+      <div class="step-num">05</div>
+      <div class="step-title">Order + Payment Create</div>
+      <div class="step-desc">Order + Items + Payment<br/>Notification in one TX<br/>Nested Prisma create</div>
+      <span class="tag tag-green" style="margin-top:6px">nested create</span>
+    </div>
+    <div class="checkout-step">
+      <div class="step-num">06</div>
+      <div class="step-title">Cleanup & Notify</div>
+      <div class="step-desc">Cart cleared (Redis)<br/>Email via Nodemailer<br/>Locks released (finally)</div>
+      <span class="tag tag-teal" style="margin-top:6px">finally block</span>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── LAYER 5: DATA LAYER ─────────────────────────────── -->
+<div class="two-col" style="margin: 0;">
+
+  <!-- PostgreSQL -->
+  <div class="section" style="border-color: #33679144; margin: 6px 3px 6px 6px;">
+    <div class="section-title" style="color: #5b9bd5;">PostgreSQL 16 — Primary Database</div>
+    <div class="two-col">
+      <div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> User</div><div class="box-sub">role · isActive</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> Product</div><div class="box-sub">version · isDeleted</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> Category</div><div class="box-sub">name · description</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> Order</div><div class="box-sub">status · totalAmount</div></div>
+      </div>
+      <div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> OrderItem</div><div class="box-sub">price snapshot</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> Payment</div><div class="box-sub">PENDING→COMPLETED</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> StockMovement</div><div class="box-sub">full audit trail</div></div>
+        <div class="box"><div class="box-title"><span class="dot dot-blue"></span> AuditLog</div><div class="box-sub">old/new values</div></div>
+      </div>
+    </div>
+    <div style="margin-top: 10px; padding: 8px 12px; background: var(--bg3); border-radius: 6px; font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace;">
+      ✦ B-tree indexes on categoryId, sellerId, userId, status, createdAt<br/>
+      ✦ Composite indexes: [userId, status], [categoryId, isActive]<br/>
+      ✦ 3NF normalized · FK constraints · Cascade rules · version field (optimistic lock)
+    </div>
+  </div>
+
+  <!-- Redis -->
+  <div class="section" style="border-color: #dc382d44; margin: 6px 6px 6px 3px;">
+    <div class="section-title" style="color: var(--redis);">Redis 7 — Cache, Locks & Sessions</div>
+    <div class="box" style="border-left: 2px solid var(--redis);">
+      <div class="box-title"><span class="dot dot-redis"></span> Cart Storage</div>
+      <div class="box-sub">HASH cart:userId → {productId: qty}</div>
+      <span class="tag tag-redis">7d TTL auto-expire</span>
+    </div>
+    <div class="box" style="border-left: 2px solid var(--accent);">
+      <div class="box-title"><span class="dot dot-blue"></span> Product Cache</div>
+      <div class="box-sub">STRING product:id → JSON</div>
+      <span class="tag tag-blue">1hr TTL · invalidated on update</span>
+    </div>
+    <div class="box" style="border-left: 2px solid var(--orange);">
+      <div class="box-title"><span class="dot dot-orange"></span> Distributed Locks</div>
+      <div class="box-sub">STRING lock:product:id → locked</div>
+      <span class="tag tag-orange">NX atomic · 15s TTL</span>
+    </div>
+    <div class="box" style="border-left: 2px solid var(--yellow);">
+      <div class="box-title"><span class="dot dot-yellow"></span> Reset Tokens</div>
+      <div class="box-sub">STRING reset:token → userId</div>
+      <span class="tag tag-yellow">15min TTL · single use</span>
+    </div>
+    <div class="box" style="border-left: 2px solid var(--purple);">
+      <div class="box-title"><span class="dot dot-purple"></span> Rate Limiting</div>
+      <div class="box-sub">Counter per IP per window</div>
+      <span class="tag tag-purple">login: 5/15min</span>
+    </div>
+  </div>
+</div>
+
+<div class="flow-arrow"><span>↓</span></div>
+
+<!-- ── ORDER LIFECYCLE ─────────────────────────────────── -->
+<div class="section">
+  <div class="section-title" style="color: var(--teal);">Order Lifecycle — State Machine</div>
+  <div class="lifecycle">
+    <div class="life-node pending">PENDING</div>
+    <span class="life-arrow">→</span>
+    <div class="life-node confirmed">CONFIRMED</div>
+    <span class="life-arrow">→</span>
+    <div class="life-node process">PROCESSING</div>
+    <span class="life-arrow">→</span>
+    <div class="life-node shipped">SHIPPED</div>
+    <span class="life-arrow">→</span>
+    <div class="life-node delivered">DELIVERED ✓</div>
+  </div>
+  <div style="text-align:center; margin-top: 8px; font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace;">
+    PENDING / CONFIRMED &nbsp;→&nbsp; <span style="color: var(--orange)">CANCELLED</span> &nbsp;(stock auto-restored in transaction)
+    &nbsp;·&nbsp; payment fail → <span style="color: var(--orange)">CANCELLED</span> (stock rollback)
+  </div>
+</div>
+
+<!-- ── BACKGROUND JOBS ─────────────────────────────────── -->
+<div class="section">
+  <div class="section-title" style="color: var(--purple);">Background Jobs — node-cron</div>
+  <div class="three-col">
+    <div class="box">
+      <div class="box-title"><span class="dot dot-purple"></span> lowStockJob</div>
+      <div class="box-sub">Every hour</div>
+      <div class="box-sub" style="margin-top:4px">Stock ≤ threshold → notify seller</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-purple"></span> cancelStaleOrdersJob</div>
+      <div class="box-sub">Daily midnight</div>
+      <div class="box-sub" style="margin-top:4px">PENDING > 24h → cancel + restore stock</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-purple"></span> cleanNotificationsJob</div>
+      <div class="box-sub">Weekly Sunday 2am</div>
+      <div class="box-sub" style="margin-top:4px">Delete old read notifications</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CROSS-CUTTING ───────────────────────────────────── -->
+<div class="two-col" style="margin: 0;">
+  <div class="section" style="margin: 6px 3px 6px 6px;">
+    <div class="section-title" style="color: var(--green);">Cross-Cutting Concerns</div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> Audit Log System</div>
+      <div class="box-sub">Every important action → userId, action, entityType, old/new value, IP, timestamp</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-teal"></span> Email Service (Nodemailer)</div>
+      <div class="box-sub">Order confirm · Shipping update · Password reset</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-green"></span> Notification System</div>
+      <div class="box-sub">In-app per user · read/unread · created on every order event</div>
+    </div>
+  </div>
+  <div class="section" style="margin: 6px 6px 6px 3px;">
+    <div class="section-title" style="color: var(--yellow);">RBAC — 4 Roles</div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-blue"></span> CUSTOMER</div>
+      <div class="box-sub">Browse · cart · checkout · own orders</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-green"></span> SELLER</div>
+      <div class="box-sub">Own products only · own inventory only</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-yellow"></span> WAREHOUSE_MANAGER</div>
+      <div class="box-sub">Update shipping · adjust any stock</div>
+    </div>
+    <div class="box">
+      <div class="box-title"><span class="dot dot-orange"></span> ADMIN</div>
+      <div class="box-sub">Full platform · analytics · audit logs · suspend users</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end max-width wrapper -->
+
+<div class="footer">
+  <p>🚢 <span>ShipFlow</span> System Architecture &nbsp;·&nbsp; Built by Huzaifa Jawed &nbsp;·&nbsp; Backend Development Portfolio</p>
+</div>
+
+</body>
+</html>
